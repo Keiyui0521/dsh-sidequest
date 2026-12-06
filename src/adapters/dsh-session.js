@@ -1,6 +1,7 @@
 // Each pane owns an ordinary DSH session. Only the native host executes tools
 // and decides access; this adapter never reads or edits files itself.
 export function createNativeSessions(ctx) {
+  let pendingStore, pendingOnly;
   const binding = (id) => ctx.sessions.binding(id);
   const entries = (session) => session.eventSource.getSnapshot().entries;
   const events = (session) =>
@@ -16,6 +17,8 @@ export function createNativeSessions(ctx) {
   async function ensure(p, emit) {
     if (p.native && p.rewindSeq == null) return p.native;
     if (!p.approved) throw Error("请先批准保存分支，未执行操作");
+    pendingStore = ctx.uiSession.sessionStatus;
+    pendingOnly = false;
     const sourceId =
       p.rewindSeq != null ? p.sessionId : p.parent?.sessionId || p.root;
     const source = binding(sourceId)?.session;
@@ -102,9 +105,8 @@ export function createNativeSessions(ctx) {
         p.tools = es
           .filter((e) => e.type === "tool/call" || e.type === "tool/result")
           .map((e) => ({ type: e.type, data: e.data }));
-        p.pending = ctx.uiSession.sessionStatus
-          .getSnapshot()
-          .get(id)?.pendingInteraction;
+        const pending = pendingStore.getSnapshot().get(id);
+        p.pending = pendingOnly ? pending : pending?.pendingInteraction;
         p.permission = permission(b.session);
         const state = b.session.getSnapshot();
         if (state.lastAgentError) p.error = state.lastAgentError;
@@ -113,7 +115,7 @@ export function createNativeSessions(ctx) {
       p.native.unsub = [
         b.session.eventSource.subscribe(refresh),
         b.session.subscribe(refresh),
-        ctx.uiSession.sessionStatus.subscribe(refresh),
+        pendingStore.subscribe(refresh),
       ];
       refresh();
       return p.native;
@@ -163,7 +165,16 @@ export function createNativeSessions(ctx) {
             const value = check(
               await n.session.readAttachment(part.attachment),
             );
-            return { ...part, encodedBytes: value.data.byteLength };
+            const bytes = new Uint8Array(value.data);
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 8192)
+              binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            return {
+              type: "image",
+              mediaType: part.attachment.mediaType,
+              data: btoa(binary),
+              ...(part.attachment.name ? { name: part.attachment.name } : {}),
+            };
           }),
         );
         before = Math.max(-1, ...events(n.session).map((e) => e.seq));

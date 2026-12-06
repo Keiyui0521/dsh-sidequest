@@ -1,3 +1,4 @@
+import { escapeInlineScript } from "./inline-script.js";
 import { readFileSync } from "node:fs";
 import { startEphemeralServer } from "./transport.js";
 import { loadConfig } from "./config.js";
@@ -8,10 +9,17 @@ export const inject = ["llm"];
 
 export async function apply(ctx) {
   const config = loadConfig();
-  const transport = await startEphemeralServer(createDshAdapter(ctx.llm), {
-    root: config.workspace,
-    attachments: ctx.get?.("attachments"),
-  });
+  const transport = await startEphemeralServer(
+    createDshAdapter(ctx.llm, {
+      temporaryProvider: (provider) =>
+        ctx.bail?.("sidequest/temporary-provider", provider),
+    }),
+    {
+      root: config.workspace,
+      allowedOrigins: config.allowedOrigins,
+      attachments: ctx.get?.("attachments"),
+    },
+  );
   ctx.on("dispose", () => transport.close());
   const vendor = readFileSync(
     new URL("../../dist/vendor.js", import.meta.url),
@@ -23,7 +31,11 @@ export async function apply(ctx) {
       name: "__sidequestTransport",
       value: { url: transport.url },
     });
-    table.push({ kind: "script", placement: "head", text: vendor });
+    table.push({
+      kind: "script",
+      placement: "head",
+      text: escapeInlineScript(vendor),
+    });
     table.push({
       kind: "html",
       placement: "head",

@@ -7,13 +7,18 @@ import { createRequire } from "node:module";
 const katexDist = path.dirname(createRequire(import.meta.url).resolve("katex"));
 export async function startEphemeralServer(
   adapter,
-  { root, attachments } = {},
+  { root, attachments, allowedOrigins = [] } = {},
 ) {
   const token = randomBytes(32).toString("hex"),
     active = new Set();
   const server = createServer(async (req, res) => {
     const origin = req.headers.origin;
-    if (origin && origin !== "dsh-app://app" && origin !== "null") {
+    if (
+      origin &&
+      origin !== "dsh-app://app" &&
+      origin !== "null" &&
+      !allowedOrigins.includes(origin)
+    ) {
       res.writeHead(403).end();
       return;
     }

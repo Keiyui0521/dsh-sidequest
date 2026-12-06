@@ -11,12 +11,31 @@ export function loadConfig(env = process.env) {
   const config = fs.existsSync(location)
     ? JSON.parse(fs.readFileSync(location, "utf8"))
     : {};
+  const allowedOrigins = config.allowedOrigins || [];
+  if (
+    !Array.isArray(allowedOrigins) ||
+    allowedOrigins.some((origin) => {
+      try {
+        const url = new URL(origin);
+        return (
+          !["http:", "https:"].includes(url.protocol) || url.origin !== origin
+        );
+      } catch {
+        return true;
+      }
+    })
+  )
+    throw Error("SideQuest: allowedOrigins must contain exact HTTP origins");
   const workspace = env.SIDEQUEST_WORKSPACE || config.workspace;
-  if (workspace === undefined) return {};
+  if (workspace === undefined)
+    return allowedOrigins.length ? { allowedOrigins } : {};
   if (typeof workspace !== "string" || !path.isAbsolute(workspace))
     throw Error("SideQuest: set an absolute workspace path in " + location);
   const real = fs.realpathSync(workspace);
   if (!fs.statSync(real).isDirectory())
     throw Error("SideQuest: workspace must be a directory");
-  return { workspace: real };
+  return {
+    workspace: real,
+    ...(allowedOrigins.length ? { allowedOrigins } : {}),
+  };
 }

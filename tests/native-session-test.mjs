@@ -164,3 +164,52 @@ await assert.rejects(
   /批准/,
 );
 assert.equal(unapproved.get().prompted, 0);
+
+const legacy = fixture();
+Object.defineProperty(legacy.ctx.uiSession, "pendingInteractions", {
+  get() {
+    throw Error("not available in DSH 0.2.2");
+  },
+});
+const adapter = createNativeSessions(legacy.ctx);
+const legacyTurn = adapter.send(legacy.p, user, () => {});
+await new Promise((r) => setImmediate(r));
+assert.equal(legacy.get().prompted, 1);
+await adapter.answer(legacy.p, "rejected");
+legacy.finish();
+await legacyTurn;
+await adapter.close(legacy.p);
+console.log("PASS DSH 0.2.2 sessionStatus approval interface");
+
+const imageFixture = fixture();
+imageFixture.session.readAttachment = async () => ({
+  ok: true,
+  value: { data: new Uint8Array([1, 2, 3]) },
+});
+let imageSubmitted;
+const originalPrompt = imageFixture.session.prompt;
+imageFixture.session.prompt = async (parts) => {
+  imageSubmitted = parts;
+  return originalPrompt(parts);
+};
+const imageAdapter = createNativeSessions(imageFixture.ctx);
+const imageTurn = imageAdapter.send(
+  imageFixture.p,
+  {
+    content: [
+      {
+        type: "image",
+        attachment: { id: "fixture", mediaType: "image/png", name: "test.png" },
+      },
+    ],
+  },
+  () => {},
+);
+await new Promise((r) => setImmediate(r));
+assert.deepEqual(imageSubmitted, [
+  { type: "image", mediaType: "image/png", data: "AQID", name: "test.png" },
+]);
+imageFixture.finish();
+await imageTurn;
+await imageAdapter.close(imageFixture.p);
+console.log("PASS stored image is converted to rc3 prompt bytes");

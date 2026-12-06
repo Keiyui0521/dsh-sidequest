@@ -16,7 +16,7 @@ const PROMOTION_TOOL = {
     additionalProperties: false,
   },
 };
-export function createDshAdapter(llm) {
+export function createDshAdapter(llm, { temporaryProvider } = {}) {
   if (!llm?.listProviders || !llm?.listModels || !llm?.prepareCall) {
     throw Error(
       "当前 DSH 缺少 SideQuest 所需的模型接口，请使用支持这些接口的 DSH 版本",
@@ -95,9 +95,21 @@ export function createDshAdapter(llm) {
         });
       if (!context.length || context.at(-1).role !== "user")
         throw Error("侧聊缺少用户提问");
+      signal?.throwIfAborted();
+      // A provider-owned temporary bridge must be explicit. Never impersonate
+      // the parent session to satisfy an ACP adapter's ownership checks.
+      const bridge = await temporaryProvider?.(provider);
+      if (
+        bridge &&
+        (bridge.version !== 1 ||
+          bridge.mode !== "tool-free" ||
+          typeof bridge.stream !== "function")
+      )
+        throw Error("当前模型的临时侧聊接口不兼容，未创建分支或执行操作");
       const call = await llm.prepareCall({ provider, model }, signal);
+      signal?.throwIfAborted();
       let proposal;
-      for await (const chunk of call.stream({
+      for await (const chunk of (bridge?.stream || call.stream.bind(call))({
         ...call.config,
         messages: context,
         system: SYSTEM,
