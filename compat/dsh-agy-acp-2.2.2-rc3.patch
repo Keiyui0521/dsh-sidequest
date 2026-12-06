@@ -1,0 +1,26 @@
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1567,6 +1567,7 @@
+ 			command: process.execPath,
+ 			args: [this.bridgeScriptPath],
+ 			env: [
++                { name: "ELECTRON_RUN_AS_NODE", value: "1" },
+ 				{
+ 					name: "DSH_MCP_BRIDGE_URL",
+ 					value: this.url
+@@ -18179,8 +18180,13 @@
+ 		}
+ 	}
+ 	ctx.inject(["tools"], (sub) => {
+-		const tools = sub.get("tools");
+-		if (!tools) return;
++		const service = sub.get("tools");
++        if (!service) return;
++        const tools = typeof service.getAll === "function" ? service : {
++          register: (...args) => service.register(...args),
++          get: (...args) => service.get(...args),
++          getAll: (...args) => service.schemas(...args),
++        };
+ 		const disposeTool = cfg.enabled ? tools.register(defineAgyAcpMirrorTool(runs)) : void 0;
+ 		const unlisten = sub.on("tools/pre-execute", (async (exec, next) => {
+ 			if (exec.name === "agy_acp_tool") return { kind: "allow" };

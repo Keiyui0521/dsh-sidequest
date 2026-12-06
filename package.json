@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidequest",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Nested side conversations and interactive HTML charts for DeepSeek Harness.",
   "type": "module",
   "main": "index.js",
@@ -26,7 +26,8 @@
     "THIRD_PARTY.md",
     "sidequest.config.example.json",
     "docs",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "compat"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",

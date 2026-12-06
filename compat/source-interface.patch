@@ -1,0 +1,31 @@
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -576,8 +576,16 @@
+ 
+   // 2. Register synthetic mirror tool, pre-execute bypass, and optional session-scoped reverse MCP bridge
+   ctx.inject(['tools'], (sub) => {
+-    const tools = sub.get('tools') as DshToolsServiceLike | undefined
+-    if (!tools) return
++    const service = sub.get('tools') as (DshToolsServiceLike & { schemas?: (agent?: SessionAgent) => readonly HostToolSchema[] }) | undefined
++    if (!service) return
++    const tools: DshToolsServiceLike = typeof service.getAll === 'function' ? service : {
++      register: (definition) => service.register(definition),
++      get: (name, agent) => service.get(name, agent),
++      getAll: (agent) => {
++        if (typeof service.schemas !== 'function') throw new Error('Unsupported DSH tools catalog')
++        return service.schemas(agent)
++      },
++    }
+     const disposeTool = cfg.enabled ? tools.register(defineAgyAcpMirrorTool(runs)) : undefined
+     const unlisten = sub.on(
+       'tools/pre-execute' as never,
+--- a/src/mcp/server.ts
++++ b/src/mcp/server.ts
+@@ -297,6 +297,7 @@
+       command: process.execPath,
+       args: [this.bridgeScriptPath],
+       env: [
++        { name: 'ELECTRON_RUN_AS_NODE', value: '1' },
+         { name: 'DSH_MCP_BRIDGE_URL', value: this.url },
+         { name: 'DSH_MCP_BRIDGE_TOKEN', value: this.token },
+         { name: 'DSH_MCP_BRIDGE_TIMEOUT_MS', value: String(stdioTimeoutMs) },
