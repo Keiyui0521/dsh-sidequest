@@ -369,3 +369,12 @@
   overflow: auto;
   font-size: 12px;
 }
+
+/* UI status and controls are not conversation text. */
+.sidequest-pane .sidequest-hint,
+.sidequest-pane .sidequest-message-actions,
+.sidequest-pane > header,
+.sidequest-pane [role="status"] {
+  user-select: none;
+  -webkit-user-select: none;
+}

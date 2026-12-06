@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>SideQuest selection regression</title>
+<div id="fixture"><div class="sidequest-message-body">第一条正文</div><button>复制</button><p>临时侧聊 · 关闭后不保留对话</p><div class="sidequest-message-body">第二条正文</div><p>等待审批</p></div><pre id="results">Running</pre>
+<script type="module">
+import {selectedMessageText} from '../src/client/selection.js';
+const root=document.querySelector('#fixture'), bodies=root.querySelectorAll('.sidequest-message-body'), results=[];
+function check(name,setup,expected){const r=document.createRange();setup(r);const actual=selectedMessageText(root,r);results.push({name,pass:actual===expected,actual,expected});}
+check('whole pane excludes controls and statuses',r=>r.selectNodeContents(root),'第一条正文\n第二条正文');
+check('partial body to trailing status',r=>{r.setStart(bodies[1].firstChild,2);r.setEnd(root.lastChild.firstChild,4);},'条正文');
+check('status only',r=>r.selectNodeContents(root.querySelector('p')),'');
+check('partial single message',r=>{r.setStart(bodies[0].firstChild,1);r.setEnd(bodies[0].firstChild,3);},'一条');
+check('cross messages',r=>{r.setStart(bodies[0].firstChild,3);r.setEnd(bodies[1].firstChild,2);},'正文\n第二');
+document.querySelector('#results').textContent=JSON.stringify(results,null,2);
+document.title=results.every(r=>r.pass)?'PASS selection regression':'FAIL selection regression';
+</script>

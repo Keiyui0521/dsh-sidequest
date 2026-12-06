@@ -1,3 +1,4 @@
+import { selectedMessageText } from "./selection.js";
 import { createNativeSessions } from "../adapters/dsh-session.js";
 import css from "./styles.css";
 import { createPreferences, installPreferences } from "./preferences.js";
@@ -154,11 +155,15 @@ window.__ModuleLoader__.load({
                     s &&
                     !s.isCollapsed &&
                     s.rangeCount &&
-                    e.currentTarget.contains(s.anchorNode) &&
-                    e.currentTarget.contains(s.focusNode)
+                    (e.currentTarget.contains(s.anchorNode) ||
+                      e.currentTarget.contains(s.focusNode))
                   ) {
                     const rect = s.getRangeAt(0).getBoundingClientRect();
-                    const text = s.toString();
+                    const text = selectedMessageText(
+                      e.currentTarget,
+                      s.getRangeAt(0),
+                    );
+                    setSelected(null);
                     if (text.trim())
                       setSelected({
                         text,
@@ -190,12 +195,16 @@ window.__ModuleLoader__.load({
                     { className: m.role === "user" ? "sidequest-user" : "" },
                     m.attachments?.length > 0 &&
                       h(AttachmentChips, { items: m.attachments }),
-                    h(Answer, {
-                      text:
-                        m.question ??
-                        m.content.map((b) => b.text || "").join("\n"),
-                      interactive: m.role === "assistant",
-                    }),
+                    h(
+                      "div",
+                      { className: "sidequest-message-body" },
+                      h(Answer, {
+                        text:
+                          m.question ??
+                          m.content.map((b) => b.text || "").join("\n"),
+                        interactive: m.role === "assistant",
+                      }),
+                    ),
                   ),
                   m.role === "user" &&
                     h(
